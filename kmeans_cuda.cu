@@ -1,7 +1,17 @@
 /*
- * k-means paralelo em cuda
+ * k-means paralelo em CUDA
  *
- * tempos de execucao (covtype_54.csv, n=581012, d=54, k=30, max_iter=100 - parou no limite)
+ * Mudancas em relacao a kmeans_seq.c:
+ * - atribuir_clusters_kernel: o for dos N pontos vira 1 thread por ponto.
+ * - acumular_clusters_kernel: o somatorio do centroide usa atomicAdd, senao
+ *   varias threads escreveriam no mesmo cluster ao mesmo tempo.
+ * - atualizar_centroides_kernel: 1 thread por centroide, no lugar do for de K.
+ * - pontos e centroides sobem para a GPU uma vez; a cada iteracao so a flag
+ *   mudou (4 bytes) volta para a CPU.
+ *
+ * TEMPOS_MEDICAO_INICIO
+ * Tempos ainda nao medidos na maquina de teste.
+ * Rode: bash medir.sh covtype_54.csv 30 100
  * versao sequencial: (a medir) segundos
  * versao paralela openmp (1 thread): (a medir) segundos
  * versao paralela openmp (2 threads): (a medir) segundos
@@ -9,7 +19,9 @@
  * versao paralela openmp (8 threads): (a medir) segundos
  * versao paralela openmp (16 threads): (a medir) segundos
  * versao paralela openmp (32 threads): (a medir) segundos
- * versao cuda (rtx 4060 / wsl2): 1.198216 segundos (apenas kernels: 1.143079 s)
+ * versao cuda (total): (a medir) segundos
+ * versao cuda (apenas kernels): (a medir) segundos
+ * TEMPOS_MEDICAO_FIM
  */
 
 #include <cuda_runtime.h>
@@ -294,6 +306,11 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     cudaEventSynchronize(stop);
     cudaEventElapsedTime(&ms_total, start, stop);
 
+    unsigned long checksum = 0;
+    for (int i = 0; i < N; i++) {
+        checksum += (unsigned long) atribuicoes[i];
+    }
+
     if (!mudou) {
         printf("Convergiu na iteracao: %d\n", iter);
     } else {
@@ -301,6 +318,8 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     }
     printf("Tempo CUDA (apenas kernels): %.6f segundos\n", ms_kernels / 1000.0f);
     printf("Tempo CUDA (total com copias e memset): %.6f segundos\n", ms_total / 1000.0f);
+    printf("RESULTADO modo=cuda tempo=%.6f tempo_kernels=%.6f iter=%d convergiu=%d checksum=%lu threads=0 N=%d D=%d K=%d max_iter=%d\n",
+           ms_total / 1000.0f, ms_kernels / 1000.0f, iter, mudou ? 0 : 1, checksum, N, D, K, max_iter);
 
     cudaEventDestroy(start);
     cudaEventDestroy(stop);

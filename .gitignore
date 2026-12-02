@@ -10,3 +10,8 @@ kmeans_omp
 *.data.gz
 *.csv
 *.zip
+
+# log da medicao (os tempos oficiais ficam no readme e no topo dos .c/.cu)
+resultados_medicao.txt
+__pycache__/
+*.pyc
