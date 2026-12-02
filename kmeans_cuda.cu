@@ -9,7 +9,7 @@
  * versao paralela openmp (8 threads): (a medir) segundos
  * versao paralela openmp (16 threads): (a medir) segundos
  * versao paralela openmp (32 threads): (a medir) segundos
- * versao cuda (rtx 4060 / wsl2): 1.171774 segundos (loop de iteracoes: 1.150385 s)
+ * versao cuda (rtx 4060 / wsl2): 1.198216 segundos (apenas kernels: 1.143079 s)
  */
 
 #include <cuda_runtime.h>
@@ -241,17 +241,24 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     dim3 dimGridN((N + block_size - 1) / block_size, 1, 1);
     dim3 dimGridK((K + block_size - 1) / block_size, 1, 1);
 
-    cudaEventRecord(start_kernels);
+    float ms_total = 0.0f;
+    float ms_kernels = 0.0f;
+    float ms_etapa = 0.0f;
 
     int iter = 0;
     int mudou = 1;
     while (mudou && iter < max_iter) {
         check_cuda(cudaMemset(d_mudou, 0, sizeof(int)));
 
+        cudaEventRecord(start_kernels);
         atribuir_clusters_kernel<<<dimGridN, dimBlock>>>(d_pontos, d_centroides,
                                                          d_atribuicoes, d_mudou,
                                                          N, D, K);
         check_cuda(cudaGetLastError());
+        cudaEventRecord(stop_kernels);
+        cudaEventSynchronize(stop_kernels);
+        cudaEventElapsedTime(&ms_etapa, start_kernels, stop_kernels);
+        ms_kernels += ms_etapa;
 
         // copia apenas a flag mudou para checar convergencia na cpu
         check_cuda(cudaMemcpy(&mudou, d_mudou, sizeof(int), cudaMemcpyDeviceToHost));
@@ -262,6 +269,7 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
         check_cuda(cudaMemset(d_soma_centroides, 0, tam_centroides));
         check_cuda(cudaMemset(d_contagem, 0, tam_contagem));
 
+        cudaEventRecord(start_kernels);
         acumular_clusters_kernel<<<dimGridN, dimBlock>>>(d_pontos, d_atribuicoes,
                                                          d_soma_centroides, d_contagem,
                                                          N, D);
@@ -270,13 +278,13 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
         atualizar_centroides_kernel<<<dimGridK, dimBlock>>>(d_centroides, d_soma_centroides,
                                                             d_contagem, K, D);
         check_cuda(cudaGetLastError());
+        cudaEventRecord(stop_kernels);
+        cudaEventSynchronize(stop_kernels);
+        cudaEventElapsedTime(&ms_etapa, start_kernels, stop_kernels);
+        ms_kernels += ms_etapa;
 
         iter++;
     }
-
-    check_cuda(cudaDeviceSynchronize());
-    cudaEventRecord(stop_kernels);
-    cudaEventSynchronize(stop_kernels);
 
     // copia o resultado final de volta para a cpu
     check_cuda(cudaMemcpy(centroides, d_centroides, tam_centroides, cudaMemcpyDeviceToHost));
@@ -284,19 +292,15 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
 
     cudaEventRecord(stop);
     cudaEventSynchronize(stop);
-
-    float ms_total = 0.0f;
-    float ms_kernels = 0.0f;
     cudaEventElapsedTime(&ms_total, start, stop);
-    cudaEventElapsedTime(&ms_kernels, start_kernels, stop_kernels);
 
     if (!mudou) {
         printf("Convergiu na iteracao: %d\n", iter);
     } else {
         printf("Parou no maximo de iteracoes: %d\n", iter);
     }
-    printf("Tempo CUDA (loop de iteracoes): %.6f segundos\n", ms_kernels / 1000.0f);
-    printf("Tempo CUDA (loop + copias HtoD/DtoH): %.6f segundos\n", ms_total / 1000.0f);
+    printf("Tempo CUDA (apenas kernels): %.6f segundos\n", ms_kernels / 1000.0f);
+    printf("Tempo CUDA (total com copias e memset): %.6f segundos\n", ms_total / 1000.0f);
 
     cudaEventDestroy(start);
     cudaEventDestroy(stop);

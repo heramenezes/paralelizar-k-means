@@ -82,12 +82,13 @@ Criterio de parada: max_iter = 100 (na execucao com K=30, parou no maximo de
 5. TEMPOS DE EXECUCAO E SPEEDUP
 ------------------------------------------------------------------------
 Observacao sobre o escopo da medicao em CUDA:
-  - "loop de iteracoes": mede todo o laco na GPU (cudaMemset, os 3 kernels
-    e a copia da flag de convergencia a cada iteracao).
-  - "loop + copias HtoD/DtoH": inclui tambem a transferencia inicial dos
-    dados para a GPU e a copia final dos resultados para a CPU. Leitura do
-    CSV em disco, inicializacao dos centroides e cudaMalloc/cudaFree ficam
-    fora dessa medicao.
+  - "apenas kernels": mede exclusivamente o tempo de execucao dos 3 kernels
+    na GPU (atribuir_clusters_kernel, acumular_clusters_kernel e
+    atualizar_centroides_kernel), sem cudaMemset e sem cudaMemcpy.
+  - "total com copias e memset": inclui tambem a transferencia inicial HtoD,
+    os cudaMemset, as copias da flag de convergencia e a copia final DtoH.
+    Leitura do CSV em disco, inicializacao dos centroides e cudaMalloc/cudaFree
+    ficam fora dessa medicao.
   - As versoes sequencial e OpenMP (e o calculo final de speedup) serao
     integrados e medidos na mesma maquina de teste em conjunto com a dupla.
 
@@ -98,4 +99,4 @@ OpenMP -  4 threads     : (a medir) s   | Speedup: -
 OpenMP -  8 threads     : (a medir) s   | Speedup: -
 OpenMP - 16 threads     : (a medir) s   | Speedup: -
 OpenMP - 32 threads     : (a medir) s   | Speedup: -
-CUDA (GPU - RTX 4060)   : 1.171774 s (loop de iteracoes: 1.150385 s) | Speedup: (calcular apos medir sequencial)
+CUDA (GPU - RTX 4060)   : 1.198216 s (apenas kernels: 1.143079 s) | Speedup: (calcular apos medir sequencial)
