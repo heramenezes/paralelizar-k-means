@@ -47,8 +47,11 @@ Na versao CUDA (kmeans_cuda.cu):
 - Versao CUDA:
     ./kmeans_cuda <arquivo.csv> <K> [max_iter]
 
-  Exemplo:
-    ./kmeans_cuda dados.csv 10 100
+  Exemplo (usando a base Covertype sem a coluna de classe):
+    wget https://archive.ics.uci.edu/ml/machine-learning-databases/covtype/covtype.data.gz
+    gunzip covtype.data.gz
+    cut -d',' -f1-54 covtype.data > covtype_54.csv
+    ./kmeans_cuda covtype_54.csv 30 100
 
   Parametros:
     <arquivo.csv> : base de dados numerica (suporta separadores ',' ou ';',
@@ -66,13 +69,28 @@ Na versao CUDA (kmeans_cuda.cu):
 
 4. BASE DE DADOS UTILIZADA
 ------------------------------------------------------------------------
-Nome da base: Forest Covertype (UCI Machine Learning Repository - covtype.data)
+Nome da base: Forest Covertype (UCI Machine Learning Repository)
+Arquivo original: covtype.data (55 colunas: 54 atributos + 1 rotulo de classe)
+Arquivo usado no clustering: covtype_54.csv (removida a 55a coluna de classe,
+  pois o K-means e um algoritmo nao supervisionado)
 Quantidade de pontos (N): 581012
-Dimensoes (D): 55
-Numero de clusters (K): 30 (max_iter = 100)
+Dimensoes (D): 54
+Numero de clusters (K): 30
+Criterio de parada: max_iter = 100 (na execucao com K=30, parou no maximo de
+  100 iteracoes, sem convergencia total antes do limite)
 
-5. TEMPOS DE EXECUCAO E SPEEDUP (MEDIDOS NO SERVIDOR PARCODE)
+5. TEMPOS DE EXECUCAO E SPEEDUP
 ------------------------------------------------------------------------
+Observacao sobre o escopo da medicao em CUDA:
+  - "loop de iteracoes": mede todo o laco na GPU (cudaMemset, os 3 kernels
+    e a copia da flag de convergencia a cada iteracao).
+  - "loop + copias HtoD/DtoH": inclui tambem a transferencia inicial dos
+    dados para a GPU e a copia final dos resultados para a CPU. Leitura do
+    CSV em disco, inicializacao dos centroides e cudaMalloc/cudaFree ficam
+    fora dessa medicao.
+  - As versoes sequencial e OpenMP (e o calculo final de speedup) serao
+    integrados e medidos na mesma maquina de teste em conjunto com a dupla.
+
 Versao Sequencial       : (a medir) s   | Speedup: 1.00x
 OpenMP -  1 thread      : (a medir) s   | Speedup: -
 OpenMP -  2 threads     : (a medir) s   | Speedup: -
@@ -80,4 +98,4 @@ OpenMP -  4 threads     : (a medir) s   | Speedup: -
 OpenMP -  8 threads     : (a medir) s   | Speedup: -
 OpenMP - 16 threads     : (a medir) s   | Speedup: -
 OpenMP - 32 threads     : (a medir) s   | Speedup: -
-CUDA (GPU - RTX 4060)   : 1.286984 s (kernels: 1.264623 s) | Speedup: (calcular apos medir sequencial)
+CUDA (GPU - RTX 4060)   : 1.171774 s (loop de iteracoes: 1.150385 s) | Speedup: (calcular apos medir sequencial)

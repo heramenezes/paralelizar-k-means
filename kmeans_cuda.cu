@@ -1,7 +1,7 @@
 /*
  * k-means paralelo em cuda
  *
- * tempos de execucao (covtype.data, n=581012, d=55, k=30, max_iter=100)
+ * tempos de execucao (covtype_54.csv, n=581012, d=54, k=30, max_iter=100 - parou no limite)
  * versao sequencial: (a medir) segundos
  * versao paralela openmp (1 thread): (a medir) segundos
  * versao paralela openmp (2 threads): (a medir) segundos
@@ -9,7 +9,7 @@
  * versao paralela openmp (8 threads): (a medir) segundos
  * versao paralela openmp (16 threads): (a medir) segundos
  * versao paralela openmp (32 threads): (a medir) segundos
- * versao cuda (rtx 4060 / wsl2): 1.286984 segundos (apenas kernels: 1.264623 s)
+ * versao cuda (rtx 4060 / wsl2): 1.171774 segundos (loop de iteracoes: 1.150385 s)
  */
 
 #include <cuda_runtime.h>
@@ -290,9 +290,13 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     cudaEventElapsedTime(&ms_total, start, stop);
     cudaEventElapsedTime(&ms_kernels, start_kernels, stop_kernels);
 
-    printf("Iteracoes ate convergir/limite: %d\n", iter);
-    printf("Tempo CUDA (apenas kernels): %.6f segundos\n", ms_kernels / 1000.0f);
-    printf("Tempo CUDA (total com copias HtoD/DtoH): %.6f segundos\n", ms_total / 1000.0f);
+    if (!mudou) {
+        printf("Convergiu na iteracao: %d\n", iter);
+    } else {
+        printf("Parou no maximo de iteracoes: %d\n", iter);
+    }
+    printf("Tempo CUDA (loop de iteracoes): %.6f segundos\n", ms_kernels / 1000.0f);
+    printf("Tempo CUDA (loop + copias HtoD/DtoH): %.6f segundos\n", ms_total / 1000.0f);
 
     cudaEventDestroy(start);
     cudaEventDestroy(stop);
