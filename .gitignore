@@ -1,0 +1,12 @@
+# binarios compilados
+kmeans_cuda
+kmeans_seq
+kmeans_omp
+*.exe
+*.out
+
+# bases de dados grandes
+*.data
+*.data.gz
+*.csv
+*.zip
