@@ -7,17 +7,19 @@
  * tempos sejam comparaveis.
  *
  * TEMPOS_MEDICAO_INICIO
- * Tempos ainda nao medidos na maquina de teste.
- * Rode: bash medir.sh covtype_54.csv 30 100
- * versao sequencial: (a medir) segundos
- * versao paralela openmp (1 thread): (a medir) segundos
- * versao paralela openmp (2 threads): (a medir) segundos
- * versao paralela openmp (4 threads): (a medir) segundos
- * versao paralela openmp (8 threads): (a medir) segundos
- * versao paralela openmp (16 threads): (a medir) segundos
- * versao paralela openmp (32 threads): (a medir) segundos
- * versao cuda (total): (a medir) segundos
- * versao cuda (apenas kernels): (a medir) segundos
+ * Medido em 2026-12-02 17:34 | maquina: pc-laura
+ * CPU: AMD Ryzen 5 8500G w/ Radeon 740M Graphics
+ * GPU: NVIDIA GeForce RTX 4060
+ * Base: N=581012 D=54 K=30 max_iter=100
+ * versao sequencial: 40.797530 segundos | speedup 1.00x
+ * versao paralela openmp (1 thread): 40.086331 segundos | speedup 1.02x
+ * versao paralela openmp (2 threads): 21.839960 segundos | speedup 1.87x
+ * versao paralela openmp (4 threads): 13.639965 segundos | speedup 2.99x
+ * versao paralela openmp (8 threads): 8.423752 segundos | speedup 4.84x
+ * versao paralela openmp (16 threads): 8.782879 segundos | speedup 4.65x
+ * versao paralela openmp (32 threads): 7.837906 segundos | speedup 5.21x
+ * versao cuda (total, com copias e memset): 1.177407 segundos | speedup 34.65x
+ * versao cuda (apenas kernels): 1.123834 segundos | speedup 36.30x
  * TEMPOS_MEDICAO_FIM
  */
 
