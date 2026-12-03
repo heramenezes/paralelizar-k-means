@@ -1,8 +1,8 @@
 # Mede sequencial, OpenMP (1, 2, 4, 8, 16, 32) e CUDA, se nvcc existir.
 # Uso:
-#   powershell -ExecutionPolicy Bypass -File medir.ps1
-#   powershell -ExecutionPolicy Bypass -File medir.ps1 -Csv covtype_54.csv -K 30 -MaxIter 100
-#   powershell -ExecutionPolicy Bypass -File medir.ps1 -Teste
+#   powershell -ExecutionPolicy Bypass -File scripts/medir.ps1
+#   powershell -ExecutionPolicy Bypass -File scripts/medir.ps1 -Csv covtype_54.csv -K 30 -MaxIter 100
+#   powershell -ExecutionPolicy Bypass -File scripts/medir.ps1 -Teste
 
 param(
     [string]$Csv = "covtype_54.csv",
@@ -12,9 +12,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-Set-Location -Path $PSScriptRoot
+$raizProjeto = Split-Path -Parent $PSScriptRoot
+Set-Location -Path $raizProjeto
 
-function Achar-Python {
+function Get-PythonCommand {
     foreach ($nome in @("python", "python3")) {
         $cmd = Get-Command $nome -ErrorAction SilentlyContinue
         if ($cmd) { return $cmd.Source }
@@ -37,7 +38,7 @@ function Compilar {
     }
 }
 
-function Baixar-Covertype {
+function Get-Covertype {
     if (Test-Path $Csv) { return }
     if ($Csv -ne "covtype_54.csv") {
         throw "Arquivo nao encontrado: $Csv"
@@ -49,9 +50,9 @@ function Baixar-Covertype {
         if (Get-Command gzip -ErrorAction SilentlyContinue) {
             gzip -d -f covtype.data.gz
         } else {
-            $entrada = [System.IO.File]::OpenRead((Join-Path $PSScriptRoot "covtype.data.gz"))
+            $entrada = [System.IO.File]::OpenRead((Join-Path $raizProjeto "covtype.data.gz"))
             $gzip = New-Object System.IO.Compression.GzipStream($entrada, [System.IO.Compression.CompressionMode]::Decompress)
-            $saida = [System.IO.File]::Create((Join-Path $PSScriptRoot "covtype.data"))
+            $saida = [System.IO.File]::Create((Join-Path $raizProjeto "covtype.data"))
             $gzip.CopyTo($saida)
             $saida.Close()
             $gzip.Close()
@@ -59,8 +60,8 @@ function Baixar-Covertype {
             Remove-Item "covtype.data.gz"
         }
     }
-    $reader = [System.IO.StreamReader]::new((Join-Path $PSScriptRoot "covtype.data"))
-    $writer = [System.IO.StreamWriter]::new((Join-Path $PSScriptRoot "covtype_54.csv"))
+    $reader = [System.IO.StreamReader]::new((Join-Path $raizProjeto "covtype.data"))
+    $writer = [System.IO.StreamWriter]::new((Join-Path $raizProjeto "covtype_54.csv"))
     try {
         while ($null -ne ($linha = $reader.ReadLine())) {
             $partes = $linha.Split(",")
@@ -75,16 +76,16 @@ function Baixar-Covertype {
     Write-Host "Gerado covtype_54.csv (54 atributos, sem a coluna de classe)."
 }
 
-function Checksum-De([string]$Texto) {
+function Get-Checksum([string]$Texto) {
     $m = [regex]::Match($Texto, "checksum=(\d+)")
     if (-not $m.Success) { return "" }
     return $m.Groups[1].Value
 }
 
 if ($Teste) {
-    $py = Achar-Python
+    $py = Get-PythonCommand
     if (-not $py) { throw "Python nao encontrado. Instale Python para o teste rapido." }
-    & $py gerar_teste.py
+    & $py scripts/gerar_teste.py
     Compilar
     Write-Host "== Sequencial =="
     $seq = & .\kmeans_seq.exe teste_rapido.csv 4 20 | Out-String
@@ -94,8 +95,8 @@ if ($Teste) {
     $env:OMP_PROC_BIND = "close"
     $omp = & .\kmeans_omp.exe teste_rapido.csv 4 20 | Out-String
     Write-Host $omp
-    $csSeq = Checksum-De $seq
-    $csOmp = Checksum-De $omp
+    $csSeq = Get-Checksum $seq
+    $csOmp = Get-Checksum $omp
     Write-Host "checksum seq=$csSeq omp1=$csOmp"
     if ($csSeq -ne $csOmp -or $csSeq -eq "") {
         throw "FALHOU: com 1 thread o checksum deveria bater com o sequencial."
@@ -104,7 +105,7 @@ if ($Teste) {
     exit 0
 }
 
-Baixar-Covertype
+Get-Covertype
 Compilar
 
 $env:OMP_PROC_BIND = "close"
@@ -131,14 +132,14 @@ if (Test-Path ".\kmeans_cuda.exe") {
     Rodar "## cuda" ".\kmeans_cuda.exe" @($Csv, "$K", "$MaxIter")
 }
 
-$caminhoLog = Join-Path $PSScriptRoot "resultados_medicao.txt"
+$caminhoLog = Join-Path $raizProjeto "resultados_medicao.txt"
 Set-Content -Path $caminhoLog -Value $log -Encoding utf8
 Write-Host ""
 Write-Host "Log salvo em $caminhoLog"
 
-$py = Achar-Python
+$py = Get-PythonCommand
 if ($py) {
-    & $py registrar_tempos.py $caminhoLog
+    & $py scripts/registrar_tempos.py $caminhoLog
     if ($LASTEXITCODE -ne 0) { throw "registrar_tempos.py falhou" }
 } else {
     Write-Host "Python nao encontrado. Copie as linhas RESULTADO de resultados_medicao.txt para o readme e para o topo dos fontes."
@@ -152,6 +153,6 @@ if ($linhaTempo) {
         Write-Host ""
         Write-Host "AVISO: tempo sequencial = ${tseq}s, abaixo dos 10s pedidos no enunciado."
         Write-Host "Rode de novo com mais iteracoes, por exemplo:"
-        Write-Host "  powershell -ExecutionPolicy Bypass -File medir.ps1 -Csv $Csv -K $K -MaxIter 300"
+        Write-Host "  powershell -ExecutionPolicy Bypass -File scripts/medir.ps1 -Csv $Csv -K $K -MaxIter 300"
     }
 }

@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent
+RAIZ = Path(__file__).resolve().parent.parent
 ARQUIVOS_C = ["kmeans_seq.c", "kmeans_omp.c", "kmeans_cuda.cu"]
 README = "readme.txt"
 THREADS = [1, 2, 4, 8, 16, 32]
@@ -116,9 +116,11 @@ def bloco_tempos(seq, omp, cuda):
             f"{fmt_s(tempo)} | speedup {fmt_speedup(tseq, tempo)}"
         )
     tcuda = ftempo(cuda)
+    tgpu = float(cuda["tempo_gpu"]) if cuda and "tempo_gpu" in cuda else None
     tker = float(cuda["tempo_kernels"]) if cuda and "tempo_kernels" in cuda else None
-    linhas.append(f"versao cuda (total, com copias e memset): {fmt_s(tcuda)} | speedup {fmt_speedup(tseq, tcuda)}")
-    linhas.append(f"versao cuda (apenas kernels): {fmt_s(tker)} | speedup {fmt_speedup(tseq, tker)}")
+    linhas.append(f"versao cuda (parede, com copias): {fmt_s(tcuda)} | speedup {fmt_speedup(tseq, tcuda)}")
+    linhas.append(f"versao cuda (eventos GPU, total com copias e memset): {fmt_s(tgpu)}")
+    linhas.append(f"versao cuda (apenas kernels, diagnostico): {fmt_s(tker)}")
     if tseq is not None and tseq < 10.0:
         linhas.append(
             "ATENCAO: a versao sequencial ficou abaixo de 10 segundos. "
@@ -156,7 +158,7 @@ def gravar(caminho, linhas, prefixo_c):
 
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Uso: python registrar_tempos.py resultados_medicao.txt")
+        raise SystemExit("Uso: python scripts/registrar_tempos.py resultados_medicao.txt")
     linhas_res = ler_resultados(sys.argv[1])
     if not linhas_res:
         raise SystemExit("Nenhuma linha RESULTADO encontrada. A medicao nao rodou.")

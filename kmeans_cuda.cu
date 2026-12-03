@@ -1,32 +1,26 @@
 /*
- * k-means paralelo em CUDA
- *
- * Mudancas em relacao a kmeans_seq.c:
- * - atribuir_clusters_kernel: o for dos N pontos vira 1 thread por ponto.
- * - acumular_clusters_kernel: o somatorio do centroide usa atomicAdd, senao
- *   varias threads escreveriam no mesmo cluster ao mesmo tempo.
- * - atualizar_centroides_kernel: 1 thread por centroide, no lugar do for de K.
- * - pontos e centroides sobem para a GPU uma vez; a cada iteracao so a flag
- *   mudou (4 bytes) volta para a CPU.
+ * k-means paralelo em cuda
  *
  * TEMPOS_MEDICAO_INICIO
- * Medido em 2026-12-02 17:34 | maquina: pc-laura
+ * Medido em 2026-12-02 21:14 | maquina: pc-laura
  * CPU: AMD Ryzen 5 8500G w/ Radeon 740M Graphics
  * GPU: NVIDIA GeForce RTX 4060
  * Base: N=581012 D=54 K=30 max_iter=100
- * versao sequencial: 40.797530 segundos | speedup 1.00x
- * versao paralela openmp (1 thread): 40.086331 segundos | speedup 1.02x
- * versao paralela openmp (2 threads): 21.839960 segundos | speedup 1.87x
- * versao paralela openmp (4 threads): 13.639965 segundos | speedup 2.99x
- * versao paralela openmp (8 threads): 8.423752 segundos | speedup 4.84x
- * versao paralela openmp (16 threads): 8.782879 segundos | speedup 4.65x
- * versao paralela openmp (32 threads): 7.837906 segundos | speedup 5.21x
- * versao cuda (total, com copias e memset): 1.177407 segundos | speedup 34.65x
- * versao cuda (apenas kernels): 1.123834 segundos | speedup 36.30x
+ * versao sequencial: 39.308621 segundos | speedup 1.00x
+ * versao paralela openmp (1 thread): 35.804994 segundos | speedup 1.10x
+ * versao paralela openmp (2 threads): 19.842305 segundos | speedup 1.98x
+ * versao paralela openmp (4 threads): 12.817576 segundos | speedup 3.07x
+ * versao paralela openmp (8 threads): 8.345771 segundos | speedup 4.71x
+ * versao paralela openmp (16 threads): 8.662783 segundos | speedup 4.54x
+ * versao paralela openmp (32 threads): 7.552647 segundos | speedup 5.20x
+ * versao cuda (parede, com copias): 1.174308 segundos | speedup 33.47x
+ * versao cuda (eventos GPU, total com copias e memset): 1.172198 segundos
+ * versao cuda (apenas kernels, diagnostico): 1.115768 segundos
  * TEMPOS_MEDICAO_FIM
  */
 
 #include <cuda_runtime.h>
+#include <chrono>
 #include <float.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -243,6 +237,7 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     cudaEventCreate(&start_kernels);
     cudaEventCreate(&stop_kernels);
 
+    auto wall_start = std::chrono::steady_clock::now();
     cudaEventRecord(start);
 
     // copia os dados para a gpu uma unica vez antes do laco
@@ -303,25 +298,28 @@ static void kmeans_cuda(const float *pontos, float *centroides, int *atribuicoes
     // copia o resultado final de volta para a cpu
     check_cuda(cudaMemcpy(centroides, d_centroides, tam_centroides, cudaMemcpyDeviceToHost));
     check_cuda(cudaMemcpy(atribuicoes, d_atribuicoes, tam_atrib, cudaMemcpyDeviceToHost));
+    auto wall_stop = std::chrono::steady_clock::now();
+    double wall_seconds = std::chrono::duration<double>(wall_stop - wall_start).count();
 
     cudaEventRecord(stop);
     cudaEventSynchronize(stop);
     cudaEventElapsedTime(&ms_total, start, stop);
-
-    unsigned long checksum = 0;
-    for (int i = 0; i < N; i++) {
-        checksum += (unsigned long) atribuicoes[i];
-    }
 
     if (!mudou) {
         printf("Convergiu na iteracao: %d\n", iter);
     } else {
         printf("Parou no maximo de iteracoes: %d\n", iter);
     }
+    unsigned long checksum = 0;
+    for (int i = 0; i < N; i++) {
+        checksum += (unsigned long) atribuicoes[i];
+    }
+    printf("Tempo CUDA (parede, com copias): %.6f segundos\n", wall_seconds);
     printf("Tempo CUDA (apenas kernels): %.6f segundos\n", ms_kernels / 1000.0f);
-    printf("Tempo CUDA (total com copias e memset): %.6f segundos\n", ms_total / 1000.0f);
-    printf("RESULTADO modo=cuda tempo=%.6f tempo_kernels=%.6f iter=%d convergiu=%d checksum=%lu threads=0 N=%d D=%d K=%d max_iter=%d\n",
-           ms_total / 1000.0f, ms_kernels / 1000.0f, iter, mudou ? 0 : 1, checksum, N, D, K, max_iter);
+    printf("Tempo CUDA (eventos GPU, total com copias e memset): %.6f segundos\n", ms_total / 1000.0f);
+    printf("RESULTADO modo=cuda tempo=%.6f tempo_gpu=%.6f tempo_kernels=%.6f iter=%d convergiu=%d checksum=%lu threads=0 N=%d D=%d K=%d max_iter=%d\n",
+           wall_seconds, ms_total / 1000.0f, ms_kernels / 1000.0f,
+           iter, mudou ? 0 : 1, checksum, N, D, K, max_iter);
 
     cudaEventDestroy(start);
     cudaEventDestroy(stop);

@@ -18,19 +18,20 @@
  *   OMP_NUM_THREADS pediu.
  *
  * TEMPOS_MEDICAO_INICIO
- * Medido em 2026-12-02 17:34 | maquina: pc-laura
+ * Medido em 2026-12-02 21:14 | maquina: pc-laura
  * CPU: AMD Ryzen 5 8500G w/ Radeon 740M Graphics
  * GPU: NVIDIA GeForce RTX 4060
  * Base: N=581012 D=54 K=30 max_iter=100
- * versao sequencial: 40.797530 segundos | speedup 1.00x
- * versao paralela openmp (1 thread): 40.086331 segundos | speedup 1.02x
- * versao paralela openmp (2 threads): 21.839960 segundos | speedup 1.87x
- * versao paralela openmp (4 threads): 13.639965 segundos | speedup 2.99x
- * versao paralela openmp (8 threads): 8.423752 segundos | speedup 4.84x
- * versao paralela openmp (16 threads): 8.782879 segundos | speedup 4.65x
- * versao paralela openmp (32 threads): 7.837906 segundos | speedup 5.21x
- * versao cuda (total, com copias e memset): 1.177407 segundos | speedup 34.65x
- * versao cuda (apenas kernels): 1.123834 segundos | speedup 36.30x
+ * versao sequencial: 39.308621 segundos | speedup 1.00x
+ * versao paralela openmp (1 thread): 35.804994 segundos | speedup 1.10x
+ * versao paralela openmp (2 threads): 19.842305 segundos | speedup 1.98x
+ * versao paralela openmp (4 threads): 12.817576 segundos | speedup 3.07x
+ * versao paralela openmp (8 threads): 8.345771 segundos | speedup 4.71x
+ * versao paralela openmp (16 threads): 8.662783 segundos | speedup 4.54x
+ * versao paralela openmp (32 threads): 7.552647 segundos | speedup 5.20x
+ * versao cuda (parede, com copias): 1.174308 segundos | speedup 33.47x
+ * versao cuda (eventos GPU, total com copias e memset): 1.172198 segundos
+ * versao cuda (apenas kernels, diagnostico): 1.115768 segundos
  * TEMPOS_MEDICAO_FIM
  */
 

@@ -3,11 +3,11 @@
 # e grava os tempos no topo dos fontes e no readme.txt.
 #
 # Uso:
-#   bash medir.sh
-#   bash medir.sh covtype_54.csv 30 100
-#   bash medir.sh --teste
+#   bash scripts/medir.sh
+#   bash scripts/medir.sh covtype_54.csv 30 100
+#   bash scripts/medir.sh --teste
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 MODO="medir"
 if [[ "${1:-}" == "--teste" ]]; then
@@ -70,7 +70,7 @@ gerar_teste() {
     echo "Python nao encontrado. Instale python3 para o teste rapido."
     exit 1
   fi
-  "$py" gerar_teste.py
+  "$py" scripts/gerar_teste.py
 }
 
 checksum_de() {
@@ -124,7 +124,7 @@ echo
 echo "Log salvo em $LOG"
 PY="$(achar_python)"
 if [[ -n "$PY" ]]; then
-  "$PY" registrar_tempos.py "$LOG"
+  "$PY" scripts/registrar_tempos.py "$LOG"
 else
   echo "Python nao encontrado. Copie as linhas RESULTADO de $LOG para o readme e para o topo dos fontes."
 fi
@@ -135,6 +135,6 @@ if grep -q "Tempo sequencial:" "$LOG"; then
     echo
     echo "AVISO: tempo sequencial = ${TSEQ}s, abaixo dos 10s pedidos no enunciado."
     echo "Rode de novo com mais iteracoes, por exemplo:"
-    echo "  bash medir.sh $CSV $K 300"
+    echo "  bash scripts/medir.sh $CSV $K 300"
   }
 fi

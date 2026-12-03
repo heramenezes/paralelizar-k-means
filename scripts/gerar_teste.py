@@ -1,4 +1,4 @@
-"""Gera um CSV sintetico para o teste rapido (medir.sh --teste / medir.ps1 -Teste)."""
+"""Gera um CSV sintetico para o teste rapido (scripts/medir.sh --teste / scripts/medir.ps1 -Teste)."""
 
 import random
 import sys

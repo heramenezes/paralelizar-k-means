@@ -24,29 +24,30 @@ Os centroides iniciais nao sao aleatorios: o centroide c copia o ponto de
 indice (c * N) / K. Assim as tres versoes comecam do mesmo lugar e a
 comparacao de tempo nao depende de sorteio.
 
-O tempo medido e so o laco do algoritmo, com os dados ja na memoria.
-A leitura do CSV fica de fora nas tres versoes. Na CUDA, o programa imprime
-dois numeros: "apenas kernels" (so a conta na GPU) e "total" (kernels mais
-a copia inicial para a GPU, os memset e a copia final de volta).
+O tempo das versoes CPU e so o laco do algoritmo; leitura do CSV,
+inicializacao e alocacoes ficam de fora. A CUDA informa o tempo de parede
+desde a copia inicial para a GPU ate a copia final para o host, incluindo
+transferencias e sincronizacoes. Tambem imprime o tempo total registrado por
+eventos CUDA e o acumulado dos kernels como diagnosticos; estes dois ultimos
+nao sao usados para calcular speedup.
 
 2. O QUE FOI IMPLEMENTADO
 ------------------------------------------------------------------------
 kmeans_seq.c    versao sequencial em C. Referencia do speedup.
 kmeans_omp.c    mesma conta, paralelizada com OpenMP na CPU.
 kmeans_cuda.cu  mesma conta, paralelizada com CUDA na GPU.
-medir.sh        compila, baixa a base se precisar, mede e grava os tempos.
+scripts/medir.sh compila, baixa a base se precisar, mede e grava os tempos.
                 Use este na maquina Linux / WSL / PARCODE.
-medir.ps1       o mesmo, no Windows (PowerShell).
-registrar_tempos.py
+scripts/medir.ps1 o mesmo, no Windows (PowerShell).
+scripts/registrar_tempos.py
                 chamado pelos scripts acima. Nao roda o algoritmo; so
                 escreve os tempos no topo dos .c/.cu e na secao 8 daqui.
 Makefile        atalho de compilacao no Linux.
-gerar_teste.py  so gera o CSV pequeno do teste rapido. Nao entra na medicao.
+scripts/gerar_teste.py so gera o CSV pequeno do teste rapido. Nao entra na medicao.
 
-Nao ha GPU nem nvcc na maquina em que o codigo foi escrito. A versao CUDA
-ja estava implementada e compilavel com nvcc -O3. Os tempos oficiais tem
-que ser medidos todos na mesma maquina (a que tem GPU), senao o speedup
-mistura computadores diferentes.
+As tres versoes foram compiladas com otimizacao -O3. Os tempos abaixo foram
+medidos na mesma maquina WSL 2 com acesso a GPU; ao repetir a medicao, use
+sempre o mesmo computador para evitar comparar hardware diferente.
 
 3. O QUE MUDOU NA PARALELIZACAO
 ------------------------------------------------------------------------
@@ -117,13 +118,10 @@ ela e removida. O CSV usado no experimento tem:
     K = 30 clusters
     max_iter = 100
 
-Com K = 30 o algoritmo nao converge antes de 100 iteracoes, entao as tres
-versoes fazem a mesma quantidade de trabalho. Na medicao previa em uma
-RTX 4060 (WSL2), a CUDA levou 1,198216 s no total (1,143079 s so nos
-kernels) com esses parametros. Esse numero NAO entra no relatorio final
-se a maquina de teste for outra. Sirva so para ter ordem de grandeza:
-a sequencial deve passar facil dos 10 segundos pedidos no enunciado.
-Se na maquina de voces ficar abaixo de 10 s, aumente max_iter (300, por
+Com K = 30 o algoritmo atingiu o limite de 100 iteracoes nas tres versoes.
+Na medicao atual, a sequencial levou 39,308621 s e a CUDA levou 1,174308 s
+de parede (33,47x). A sequencial supera os 10 segundos pedidos no enunciado.
+Se em outro servidor ficar abaixo de 10 s, aumente max_iter (300, por
 exemplo) e rode as tres versoes de novo com o mesmo valor.
 
 Baixar na mao (Linux):
@@ -134,7 +132,7 @@ Baixar na mao (Linux):
 
 Se o wget falhar, o zip novo da UCI e:
 https://archive.ics.uci.edu/static/public/31/covertype.zip
-O medir.sh baixa e corta sozinho quando covtype_54.csv ainda nao existe.
+O script scripts/medir.sh baixa e corta sozinho quando covtype_54.csv ainda nao existe.
 
 6. COMO MEDIR NA MAQUINA COM GPU (FACA ISTO)
 ------------------------------------------------------------------------
@@ -144,11 +142,11 @@ de outro computador.
 
 Linux / WSL:
 
-    bash medir.sh covtype_54.csv 30 100
+    bash scripts/medir.sh covtype_54.csv 30 100
 
 Windows (PowerShell):
 
-    powershell -ExecutionPolicy Bypass -File medir.ps1 -Csv covtype_54.csv -K 30 -MaxIter 100
+    powershell -ExecutionPolicy Bypass -File scripts/medir.ps1 -Csv covtype_54.csv -K 30 -MaxIter 100
 
 O script:
 
@@ -157,7 +155,7 @@ O script:
   3. roda a sequencial e a OpenMP com 1, 2, 4, 8, 16 e 32 threads;
   4. roda a CUDA;
   5. grava o log em resultados_medicao.txt;
-  6. chama registrar_tempos.py, que preenche o comentario do topo de
+  6. chama scripts/registrar_tempos.py, que preenche o comentario do topo de
      kmeans_seq.c, kmeans_omp.c e kmeans_cuda.cu e a tabela da secao 8.
 
 Precisa de Python 3 so para o passo 6. Sem Python, o log ainda fica
@@ -170,7 +168,7 @@ pede esses seis valores.
 
 Se o aviso "abaixo de 10 segundos" aparecer:
 
-    bash medir.sh covtype_54.csv 30 300
+    bash scripts/medir.sh covtype_54.csv 30 300
 
 Isso substitui a tabela anterior. Confira no topo de kmeans_seq.c se a
 data, o nome da maquina, N, D, K e max_iter batem com a execucao.
@@ -209,20 +207,27 @@ Speedup = tempo sequencial / tempo da versao. A linha sequencial e 1.00x.
 Preencha rodando a secao 6 na maquina de teste. Nao complete a mao com o
 numero antigo da RTX 4060.
 
+O speedup CUDA usa o tempo de parede medido por std::chrono::steady_clock,
+desde a copia inicial para a GPU ate a copia final para o host. Esse intervalo
+inclui transferencias e sincronizacoes, mas exclui leitura do CSV, alocacoes e
+liberacoes de memoria. O tempo por eventos CUDA e o acumulado dos kernels sao
+informativos e nao sao usados no speedup, pois medem apenas tempo de dispositivo.
+
 TEMPOS_MEDICAO_INICIO
-Medido em 2026-12-02 17:34 | maquina: pc-laura
+Medido em 2026-12-02 21:14 | maquina: pc-laura
 CPU: AMD Ryzen 5 8500G w/ Radeon 740M Graphics
 GPU: NVIDIA GeForce RTX 4060
 Base: N=581012 D=54 K=30 max_iter=100
-versao sequencial: 40.797530 segundos | speedup 1.00x
-versao paralela openmp (1 thread): 40.086331 segundos | speedup 1.02x
-versao paralela openmp (2 threads): 21.839960 segundos | speedup 1.87x
-versao paralela openmp (4 threads): 13.639965 segundos | speedup 2.99x
-versao paralela openmp (8 threads): 8.423752 segundos | speedup 4.84x
-versao paralela openmp (16 threads): 8.782879 segundos | speedup 4.65x
-versao paralela openmp (32 threads): 7.837906 segundos | speedup 5.21x
-versao cuda (total, com copias e memset): 1.177407 segundos | speedup 34.65x
-versao cuda (apenas kernels): 1.123834 segundos | speedup 36.30x
+versao sequencial: 39.308621 segundos | speedup 1.00x
+versao paralela openmp (1 thread): 35.804994 segundos | speedup 1.10x
+versao paralela openmp (2 threads): 19.842305 segundos | speedup 1.98x
+versao paralela openmp (4 threads): 12.817576 segundos | speedup 3.07x
+versao paralela openmp (8 threads): 8.345771 segundos | speedup 4.71x
+versao paralela openmp (16 threads): 8.662783 segundos | speedup 4.54x
+versao paralela openmp (32 threads): 7.552647 segundos | speedup 5.20x
+versao cuda (parede, com copias): 1.174308 segundos | speedup 33.47x
+versao cuda (eventos GPU, total com copias e memset): 1.172198 segundos
+versao cuda (apenas kernels, diagnostico): 1.115768 segundos
 TEMPOS_MEDICAO_FIM
 
 9. TESTE RAPIDO ANTES DA BASE GRANDE
@@ -233,11 +238,11 @@ no relatorio.
 
 Linux:
 
-    bash medir.sh --teste
+    bash scripts/medir.sh --teste
 
 Windows:
 
-    powershell -ExecutionPolicy Bypass -File medir.ps1 -Teste
+    powershell -ExecutionPolicy Bypass -File scripts/medir.ps1 -Teste
 
 A saida tem que terminar com "OK". Se terminar com "FALHOU", nao use
 essa copia para medir: a paralela nao esta reproduzindo o sequencial.
